@@ -1,44 +1,22 @@
-"""Stage the washing-machine one-liner for the make.fun bounty gate."""
 import json
 import os
-import pathlib
-import sys
+from pathlib import Path
 
-HERE = pathlib.Path(__file__).resolve().parent
-SOURCE = HERE / "entry.txt"
-LOWER, UPPER = 1, 280
+DRUM_LIMIT = 280
 
+def pull_load():
+    panel = Path(__file__).resolve().parent
+    return (panel / "entry.txt").read_text(encoding="utf-8").strip()
 
-def stage_entry():
-    raw = SOURCE.read_bytes().decode("utf-8")
-    line = raw.replace("\r", "").strip()
-    trimmed = " ".join(line.split())
-    return trimmed
+def dry(load):
+    tray = Path(os.environ.get("MAKEFUN_OUTPUT_DIR") or "out")
+    tray.mkdir(parents=True, exist_ok=True)
+    (tray / "entry.txt").write_text(load + "\n", encoding="utf-8")
 
-
-def emit(receipt, dest):
-    dest.mkdir(parents=True, exist_ok=True)
-    target = dest / "entry.txt"
-    target.write_text(receipt["staged"] + "\n", newline="\n", encoding="utf-8")
-    return target
-
-
-def main():
-    dest = pathlib.Path(os.environ.get("MAKEFUN_OUTPUT_DIR") or "out")
-    try:
-        staged = stage_entry()
-    except FileNotFoundError:
-        print(json.dumps({"ok": False, "why": "entry.txt missing next to main.py"}))
-        return 1
-    body = staged.replace(" ", "")
-    ok = LOWER <= len(staged) <= UPPER and len(body) > 0
-    if not ok:
-        print(json.dumps({"ok": False, "why": "length out of gate range", "chars": len(staged)}))
-        return 1
-    out = emit({"staged": staged}, dest)
-    print(json.dumps({"ok": True, "chars": len(staged), "wrote": str(out), "stamp": "wash-12011952"}))
-    return 0
-
-
-if __name__ == "__main__":
-    sys.exit(main())
+load = pull_load()
+if not load:
+    raise SystemExit("drum empty")
+if len(load) > DRUM_LIMIT:
+    raise SystemExit("load over limit: %d > %d" % (len(load), DRUM_LIMIT))
+dry(load)
+print(json.dumps({"drum": "full", "chars": len(load), "limit": DRUM_LIMIT, "cycle": "wash-r2-1202"}))
